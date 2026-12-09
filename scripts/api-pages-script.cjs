@@ -111,6 +111,16 @@ function findFilePath(dir, targetFile) {
 
   return null;
 }
+// Resolve the actual usage example path, including nested folders.
+function getUsageExamplePath(categoryFilePath, fileName) {
+  const filePath = findFilePath(categoryFilePath, fileName);
+
+  if (!filePath) {
+    throw new Error(`Unable to locate usage example file: ${fileName}`);
+  }
+
+  return "/" + path.relative("public", filePath).split(path.sep).join("/");
+}
 
 
 // ------------------------------------------------------------------------------
@@ -265,7 +275,6 @@ function getUsageExampleImports(categoryKey, functionKey) {
     // pascal: false
   };
   let mdxData = "";
-  let categoryPath = '/usage-examples/' + categoryKey;
   let categoryFilePath = './public/usage-examples/' + categoryKey;
 
   const functionFiles = getAllFiles(categoryFilePath).filter(file => file.startsWith(functionKey));
@@ -278,9 +287,11 @@ function getUsageExampleImports(categoryKey, functionKey) {
         let importTitle = exampleKey.replaceAll("-", "_");
 
         languageOrder.forEach((lang) => {
-          const languageFiles = functionFiles.filter(file => file.endsWith(languageFileExtensions[lang]));
-          let codeFilePath = categoryPath + "/" + exampleTxtKey.replaceAll(".txt", languageFileExtensions[lang]);
-
+          const languageFiles = functionFiles.filter(file =>
+            file.startsWith(exampleKey + ".") ||
+            file.startsWith(exampleKey + "-")
+          ).filter(file => file.endsWith(languageFileExtensions[lang]));
+          let codeFileName = exampleTxtKey.replaceAll(".txt", languageFileExtensions[lang]);
           // import code if available
           if (languageFiles.length > 0) {
             languageCodeAvailable[lang] = true;
@@ -292,10 +303,10 @@ function getUsageExampleImports(categoryKey, functionKey) {
               csharpFiles.forEach(file => {
                 if (file.includes(exampleKey)) {
                   if (file.includes("-top-level")) {
-                    mdxData += `import ${importTitle}_top_level_${lang} from '${codeFilePath.replaceAll(".cs", "-top-level.cs").replaceAll("/usage", "/public/usage")}?raw';\n`;
+                    mdxData += `import ${importTitle}_top_level_${lang} from '/public${getUsageExamplePath(categoryFilePath, file)}?raw';\n`;
                   }
                   if (file.includes("-oop")) {
-                    mdxData += `import ${importTitle}_oop_${lang} from '${codeFilePath.replaceAll(".cs", "-oop.cs").replaceAll("/usage", "/public/usage")}?raw';\n`;
+                    mdxData += `import ${importTitle}_oop_${lang} from '/public${getUsageExamplePath(categoryFilePath, file)}?raw';\n`;
                   }
                 }
               });
@@ -304,16 +315,16 @@ function getUsageExampleImports(categoryKey, functionKey) {
               cppFiles.forEach(file => {
                 if (file.includes(exampleKey)) {
                   if (file.includes("-sk")) {
-                    mdxData += `import ${importTitle}_sk_${lang} from '${codeFilePath.replaceAll(".cpp", "-sk.cpp").replaceAll("/usage", "/public/usage")}?raw';\n`;
+                    mdxData += `import ${importTitle}_sk_${lang} from '/public${getUsageExamplePath(categoryFilePath, file)}?raw';\n`;
                   }
                   if (file.includes("-beyond")) {
-                    mdxData += `import ${importTitle}_beyond_${lang} from '${codeFilePath.replaceAll(".cpp", "-beyond.cpp").replaceAll("/usage", "/public/usage")}?raw';\n`;
+                    mdxData += `import ${importTitle}_beyond_${lang} from '/public${getUsageExamplePath(categoryFilePath, file)}?raw';\n`;
                   }
                 }
               });
             }
             else {
-              mdxData += `import ${importTitle}_${lang} from '${codeFilePath.replaceAll("/usage", "/public/usage")}?raw';\n`;
+              mdxData += `import ${importTitle}_${lang} from '/public${getUsageExamplePath(categoryFilePath, codeFileName)}?raw';\n`;
             }
           }
         });
@@ -352,8 +363,8 @@ function getUsageExampleContent(jsonData, categoryKey, groupName, functionKey) {
     // pascal: false
   };
   let mdxData = "";
-  let categoryPath = '/usage-examples/' + categoryKey;
   let categoryFilePath = './public/usage-examples/' + categoryKey;
+
 
   let exampleKey = functionKey.replaceAll(".txt", "");
   const functionFiles = getAllFiles(categoryFilePath).filter(file => file.startsWith(exampleKey));
@@ -383,7 +394,10 @@ function getUsageExampleContent(jsonData, categoryKey, groupName, functionKey) {
         // Code tabs
         mdxData += "<Tabs syncKey=\"code-language\">\n";
         languageOrder.forEach((lang) => {
-          const languageFiles = functionFiles.filter(file => file.startsWith(exampleKey)).filter(file => file.endsWith(languageFileExtensions[lang]));
+          const languageFiles = functionFiles.filter(file =>
+            file.startsWith(exampleKey + ".") ||
+            file.startsWith(exampleKey + "-")
+          ).filter(file => file.endsWith(languageFileExtensions[lang]));
 
           if (languageFiles.length > 0) {
             languageCodeAvailable[lang] = true;
@@ -441,27 +455,27 @@ function getUsageExampleContent(jsonData, categoryKey, groupName, functionKey) {
       // Image or gif output
       mdxData += "**Output**:\n\n";
 
-      let outputFilePath = categoryPath + "/" + exampleTxtKey;
+      let outputFilePath;
 
 
-      const imageFiles = functionFiles.filter(file => file.endsWith(exampleKey + '.png'));
+      const imageFiles = functionFiles.filter(file => file === exampleTxtKey.replaceAll(".txt", ".png"));
       // Check for .png files
       if (imageFiles.length > 0) {
-        outputFilePath = outputFilePath.replaceAll(".txt", ".png");
+        outputFilePath = getUsageExamplePath(categoryFilePath, imageFiles[0]);
         mdxData += `![${exampleKey} example](${outputFilePath})\n`
       }
       else {
-        const gifFiles = functionFiles.filter(file => file.endsWith('.gif')).filter(file => file.startsWith(exampleKey));
+        const gifFiles = functionFiles.filter(file => file === exampleTxtKey.replaceAll(".txt", ".gif"));
         // Check for .gif files
         if (gifFiles.length > 0) {
-          outputFilePath = outputFilePath.replaceAll(".txt", ".gif");
+          outputFilePath = getUsageExamplePath(categoryFilePath, gifFiles[0]);
           mdxData += `![${exampleKey} example](${outputFilePath})\n`
         }
         else {
-          const webmFiles = functionFiles.filter(file => file.endsWith('.webm'));
+          const webmFiles = functionFiles.filter(file => file === exampleTxtKey.replaceAll(".txt", ".webm"));
           // Check for .webm files
           if (webmFiles.length > 0) {
-            outputFilePath = outputFilePath.replaceAll(".txt", ".webm");
+            outputFilePath = getUsageExamplePath(categoryFilePath, webmFiles[0]);
             mdxData += `<video controls style="max-width:100%; margin:auto; margin-top:16px;">\n`
             mdxData += `\t<source src="${outputFilePath}" type="video/webm" />\n`
             mdxData += `</video>\n`
